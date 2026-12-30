@@ -1,0 +1,120 @@
+# Ablation matrix (W0 -> W5, W4_plus, W5_fixed_h) for WaitLift-4D
+# All calibration parameters are locked on the 10% train_cal sequences only.
+
+defaults:
+  fps: 10.0
+  window_k: 5
+  adaptive_turn_k: 3
+  turn_residual_threshold: 0.5
+  ransac_inlier_threshold: 0.50
+  ego_min_inlier_ratio: 0.25
+  vel_consistency_gate_mps: 2.5
+  spatial_gate_m: 3.5
+  lambda_t: 1.5
+  mu_p: 15.0
+  sigma_p: 5.0
+  sigma_trk: 1.2
+  sigma_d: 0.25
+  anisotropic_tang_shrink: 0.02
+  v_min_heading_mps: 0.8
+  l_shape_min_pts: 20
+  front_quantile: 0.25
+  gamma_surf: 0.85
+  n0_shrink: 25
+  shrink_clip_min: 0.70
+  shrink_clip_max: 1.35
+  shrinkage_voxel_size_m: 0.4
+
+modes:
+  W0:
+    description: "Single-frame k=1, frustum median, no surface offset, zero yaw, hard prior"
+    window_k: 1
+    offset_mode: "none"
+    heading_mode: "zero"
+    size_mode: "hard_prior"
+    use_temporal_accum: false
+    use_map_fusion: false
+
+  W1:
+    description: "W0 + fixed front-surface offset (0.5 * l * gamma_surf)"
+    window_k: 1
+    offset_mode: "fixed"
+    heading_mode: "zero"
+    size_mode: "hard_prior"
+    use_temporal_accum: false
+    use_map_fusion: false
+
+  W2:
+    description: "W0 + view-angle-aware surface offset d_off(psi)"
+    window_k: 1
+    offset_mode: "view_aware"
+    heading_mode: "prior_or_doppler"
+    size_mode: "hard_prior"
+    use_temporal_accum: false
+    use_map_fusion: false
+
+  W3_k3:
+    description: "W2 + short-horizon causal accumulation (k=3)"
+    window_k: 3
+    offset_mode: "view_aware"
+    heading_mode: "doppler_only"
+    size_mode: "hard_prior"
+    use_temporal_accum: true
+    use_map_fusion: false
+
+  W3:
+    description: "W2 + short-horizon causal accumulation (k=5)"
+    window_k: 5
+    offset_mode: "view_aware"
+    heading_mode: "doppler_only"
+    size_mode: "hard_prior"
+    use_temporal_accum: true
+    use_map_fusion: false
+
+  W3_k5:
+    description: "Alias of W3 (k=5 causal accumulation)"
+    window_k: 5
+    offset_mode: "view_aware"
+    heading_mode: "doppler_only"
+    size_mode: "hard_prior"
+    use_temporal_accum: true
+    use_map_fusion: false
+
+  W4:
+    description: "W3 + MAP orthogonal tracklet displacement & Doppler heading fusion"
+    window_k: 5
+    offset_mode: "view_aware"
+    heading_mode: "map_fusion"
+    size_mode: "hard_prior"
+    use_temporal_accum: true
+    use_map_fusion: true
+
+  W4_plus:
+    description: "Combined physics-refined configuration: W4 + ray-OBB offset + anisotropic MAP + planar 2D RANSAC + tracklet sign disambiguation"
+    window_k: 5
+    offset_mode: "ray_obb"
+    heading_mode: "map_fusion"
+    size_mode: "hard_prior"
+    ego_planar_2d: true
+    use_anisotropic_map: true
+    heading_disambiguate_vtrk: true
+    use_temporal_accum: true
+    use_map_fusion: true
+
+  W5_fixed_h:
+    description: "W4 + Kish n_eff shrinkage on length/width only (fixed class height)"
+    window_k: 5
+    offset_mode: "view_aware"
+    heading_mode: "map_fusion"
+    size_mode: "kish_shrinkage_lw"
+    use_temporal_accum: true
+    use_map_fusion: true
+
+  W5:
+    description: "W4 + VLM canonical anchor shrinkage (full WaitLift-4D)"
+    window_k: 5
+    offset_mode: "view_aware"
+    heading_mode: "map_fusion"
+    size_mode: "kish_shrinkage"
+    use_temporal_accum: true
+    use_map_fusion: true

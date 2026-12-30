@@ -1,0 +1,38 @@
+# Dataset and split configuration for WaitLift-4D
+dataset:
+  source: "tj4d"                 # "tj4d" or "synthetic"
+  root: "/path/to/TJ4DRadSet"  # Local path to TJ4DRadSet KITTI-layout root
+  fps: 10.0
+  radar_columns:
+    - "X"
+    - "Y"
+    - "Z"
+    - "V_r"
+    - "Range"
+    - "Power"
+    - "Alpha"
+    - "Beta"
+  canonical_classes:
+    - "Car"
+    - "Truck"
+    - "Pedestrian"
+    - "Cyclist"
+
+split:
+  cal_fraction: 0.10             # 10% sequence-level calibration split
+  split_seed: 42
+  enforce_zero_leakage: true
+
+synthetic:
+  include_ego_pose: true
+  seed: 42
+  fps: 10.0
+  detection_noise_px: 2.0
+
+evaluation:
+  ranges_m: [50.0, 70.0]
+  iou_thresholds:
+    Car: [0.50, 0.25]
+    Truck: [0.50, 0.25]
+    Cyclist: [0.50, 0.25]
+    Pedestrian: [0.25]

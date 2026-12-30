@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "waitlift4d"
+version = "1.0.0"
+description = "WaitLift-4D: Training-free semantic-guided 3D lifting for sparse 4D radar and monocular camera"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Yuheng Yang"},
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "pyyaml>=6.0",
+    "pillow>=9.5",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+student = [
+    "torch>=2.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/iLoveTomato11/WaitLift-4D"
+Repository = "https://github.com/iLoveTomato11/WaitLift-4D"
+Issues = "https://github.com/iLoveTomato11/WaitLift-4D/issues"
+
+[project.scripts]
+waitlift4d = "waitlift4d.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

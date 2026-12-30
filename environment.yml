@@ -1,0 +1,30 @@
+name: waitlift4d
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy>=1.24
+  - scipy>=1.10
+  - pyyaml>=6.0
+  - pillow>=9.5
+  - matplotlib>=3.7
+  - pytest>=8.0
+  - pip
+  - pip:
+      # Optional: install only when regenerating offline 2D detector caches
+      # (not required for pure-CPU lifting, evaluation, or cached replay):
+      # - torch
+      # - ultralytics
+      # - opencv-python
+      #
+      # Optional: install only when training/testing the RadarPointPillars distillation student:
+      # - torch>=2.0
+      #
+      # Optional: install only when running the CLIP ViT-B/32 zero-shot baseline:
+      # - git+https://github.com/openai/CLIP.git
+      #
+      # Optional: install only when running local 4-bit VLM inference on GPU:
+      # - transformers
+      # - accelerate
+      # - bitsandbytes
+      # - jinja2>=3.1.6

@@ -1,0 +1,31 @@
+# Pluggable BaseVLMProvider configuration for WaitLift-4D
+# Default provider requires ZERO paid API keys and runs deterministically on CPU.
+
+provider: "deterministic_fallback"  # deterministic_fallback | openai | gemini | local_4bit
+use_cache: true
+cache_dir: "outputs/vlm_cache"
+
+fallback:
+  priors_lwh:
+    Car: [4.35, 1.84, 1.54]
+    Truck: [7.50, 2.50, 3.10]
+    Pedestrian: [0.75, 0.70, 1.72]
+    Cyclist: [1.80, 0.75, 1.65]
+    Other: [2.00, 1.20, 1.50]
+
+openai:
+  model: "gpt-4o-mini"
+  base_url: "https://api.openai.com/v1"
+  api_key_env: "OPENAI_API_KEY"
+  timeout_s: 30
+
+gemini:
+  model: "gemini-2.0-flash"
+  api_key_env: "GEMINI_API_KEY"
+  timeout_s: 30
+
+local_4bit:
+  model_id: "Qwen/Qwen2.5-VL-7B-Instruct"  # Use Qwen/Qwen2.5-VL-3B-Instruct for 4 GB VRAM
+  quantize_4bit: true
+  max_vram_gb: 6.5
+  max_new_tokens: 128
