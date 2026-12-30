@@ -14,7 +14,7 @@
     Path to local TJ4DRadSet directory (required when -Mode tj4d).
 
 .PARAMETER PythonExe
-    Path to Python interpreter (default: D:\anaconda\envs\yolo\python.exe).
+    Path to Python interpreter (default: python).
 
 .PARAMETER OutputRoot
     Root output directory for tables, KITTI predictions, and figures.
@@ -23,7 +23,7 @@
     powershell -ExecutionPolicy Bypass -File scripts/reproduce_all.ps1 -Mode synthetic
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts/reproduce_all.ps1 -Mode tj4d -DatasetRoot "D:\Dataset\TJ4DRadSet"
+    powershell -ExecutionPolicy Bypass -File scripts/reproduce_all.ps1 -Mode tj4d -DatasetRoot "/path/to/TJ4DRadSet"
 #>
 
 param(
@@ -32,7 +32,7 @@ param(
 
     [string]$DatasetRoot = "",
 
-    [string]$PythonExe = "D:\anaconda\envs\yolo\python.exe",
+    [string]$PythonExe = "python",
 
     [string]$OutputRoot = ""
 )
@@ -87,7 +87,7 @@ Write-Host "`n[Step 2/5] Generating / Loading Offline 2D Detection Cache..." -Fo
 if ($LASTEXITCODE -ne 0) { throw "Cache step failed with exit code $LASTEXITCODE" }
 
 Write-Host "`n[Step 3/5] Running Controlled W0-W5 Ablation Suite (Table 1)..." -ForegroundColor Yellow
-& $PythonExe -m waitlift4d.cli ablate @DataArgs --split test --det-cache $CachePath --output-dir $AblationDir --export-kitti-mode W5
+& $PythonExe -m waitlift4d.cli ablate @DataArgs --split test --det-cache $CachePath --output-dir $AblationDir --export-kitti-mode W4_plus
 if ($LASTEXITCODE -ne 0) { throw "Ablation step failed with exit code $LASTEXITCODE" }
 
 Write-Host "`n[Step 4/5] Running VLM Provider Subset Comparison (Table 2)..." -ForegroundColor Yellow

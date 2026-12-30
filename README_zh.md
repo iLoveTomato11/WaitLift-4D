@@ -4,6 +4,7 @@
 
 [English](README.md) | [中文](README_zh.md)
 
+[![CI](https://github.com/iLoveTomato11/WaitLift-4D/actions/workflows/ci.yml/badge.svg)](https://github.com/iLoveTomato11/WaitLift-4D/actions/workflows/ci.yml)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](#6-环境与安装)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Training-Free](https://img.shields.io/badge/Paradigm-Training--Free%20%7C%20Zero--3D--Label-009E73.svg)](#2-流程总览)
@@ -80,10 +81,10 @@ flowchart LR
 
 ```text
 ├── .github/workflows/ci.yml       # 自动化 pytest CI 工作流
-├── assets/figures/                # 论文与文档主图（fig1–fig4）
+├── assets/figures/                # 论文与文档主图（fig1–fig5）
 ├── configs/
 │   ├── dataset.yaml               # 数据集路径与序列级 train_cal / test 划分
-│   ├── ablations.yaml             # 冻结的 W0–W5 参数（仅在 train_cal 校准）
+│   ├── ablations.yaml             # 冻结的 W0–W5 & W4_plus 参数（仅在 train_cal 校准）
 │   └── vlm.yaml                   # BaseVLMProvider 配置（默认：fallback）
 ├── docs/
 │   ├── TECHNICAL_SUMMARY.md       # 英文数学建模与假设说明
@@ -137,6 +138,8 @@ python scripts/run_eda.py --dataset-root "$DATA_ROOT" --output-dir outputs/tj4d/
 # 2) 离线 2D 检测缓存（yolov8s-worldv2 FP16 + 序列内 CPU IoUByteTracker）
 python scripts/cache_yolo_world.py --dataset-root "$DATA_ROOT" --split train_cal --track --output outputs/tj4d/cache/detections_train_cal.json
 python scripts/cache_yolo_world.py --dataset-root "$DATA_ROOT" --split test --track --output outputs/tj4d/cache/detections_test.json
+# 可选（仅学生网络伪标签导出时需要 train 集缓存）：
+python scripts/cache_yolo_world.py --dataset-root "$DATA_ROOT" --split train --track --output outputs/tj4d/cache/detections_train.json
 
 # 3) 仅在 train_cal 上执行物理网格校准（锁定 configs/ablations.yaml）
 python scripts/calibrate_on_train_cal.py --dataset-root "$DATA_ROOT" --det-cache outputs/tj4d/cache/detections_train_cal.json --ablations-config configs/ablations.yaml --output-dir outputs/tj4d/calibration
@@ -148,12 +151,13 @@ python -m waitlift4d.cli ablate --dataset-root "$DATA_ROOT" --split test --det-c
 python -m waitlift4d.cli viz --dataset-root "$DATA_ROOT" --split test --det-cache outputs/tj4d/cache/detections_test.json --ablations-config configs/ablations.yaml --output-dir outputs/tj4d/figures
 
 # 6) 可选：因子解耦 VLM 消融与纯雷达 PointPillars 蒸馏
-python scripts/eval_vlm_ablation.py --dataset-root "$DATA_ROOT" --det-cache outputs/tj4d/cache/detections_test.json --vlm-cache outputs/tj4d/vlm_full_test/vlm_cache_qwen25vl_7b_4bit.json
+python scripts/eval_vlm_ablation.py --dataset-root "$DATA_ROOT" --det-cache outputs/tj4d/cache/detections_test.json --vlm-cache outputs/tj4d/vlm_full_test/vlm_cache_qwen25vl_7b_4bit.json --manifest outputs/tj4d/vlm_full_test/subset_manifest.json
+# 说明：不传 --vlm-cache 时自动使用 DeterministicFallbackProvider 导出伪标签
 python scripts/export_pseudolabels.py --dataset-root "$DATA_ROOT" --det-cache outputs/tj4d/cache/detections_train.json --vlm-cache outputs/tj4d/vlm_full_train/vlm_cache_qwen25vl_7b_4bit.json --output-json outputs/tj4d/student/pseudo_labels_train.json
 python scripts/train_student_pointpillars.py --dataset-root "$DATA_ROOT" --regime waitlift4d_filtered --pseudo-json outputs/tj4d/student/pseudo_labels_train.json --output-dir outputs/tj4d/student/run_filtered
 ```
 
-> **无 GPU 复现 `Table 2`**：冻结的 `4.66 MB` `Qwen2.5-VL-7B-Instruct`（4-bit NF4）推理缓存（`vlm_cache_qwen25vl_7b_4bit.json`）将随 GitHub Release 附件发布，读者可直接在纯 CPU 上复现全部因子解耦消融，无需重跑云端 GPU 推理。
+> **无 GPU 复现 `Table 2`**：冻结的 `4.66 MB` `Qwen2.5-VL-7B-Instruct`（4-bit NF4）推理缓存（`vlm_cache_qwen25vl_7b_4bit.json`）及测试目标清单（`subset_manifest.json`）已随 [`v1.0.0` GitHub Release](https://github.com/iLoveTomato11/WaitLift-4D/releases/tag/v1.0.0) 一并发布，读者可直接在纯 CPU 上复现全部因子解耦消融，无需重跑云端 GPU 推理。
 
 ---
 
@@ -161,7 +165,6 @@ python scripts/train_student_pointpillars.py --dataset-root "$DATA_ROOT" --regim
 
 - **图 1 — 稀疏目标与零点率救回（`k=1` vs. `k=3` vs. `k=5`）**：[`assets/figures/fig1_sparsity_rescue.png`](assets/figures/fig1_sparsity_rescue.png)
 - **图 4 — 2×2 配对 RGB + 局部 BEV 失效模式分析图库**：[`assets/figures/fig4_failure_gallery.png`](assets/figures/fig4_failure_gallery.png)
-- **图 5 — 语义先验延迟与精度帕累托前沿**：[`assets/figures/fig5_vlm_pareto.png`](assets/figures/fig5_vlm_pareto.png)
 
 ---
 

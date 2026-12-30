@@ -17,7 +17,7 @@ from waitlift4d.eval.diagnostics import assert_zero_sequence_overlap, compute_di
 from waitlift4d.eval.kitti_metrics import evaluate_kitti_suite, export_kitti_predictions
 from waitlift4d.types import Box3D, Detection2D, FrameSample
 
-DEFAULT_ABLATION_MODES: tuple[str, ...] = ("W0", "W1", "W2", "W3_k3", "W3", "W4", "W5")
+DEFAULT_ABLATION_MODES: tuple[str, ...] = ("W0", "W1", "W2", "W3_k3", "W3", "W4", "W4_plus", "W5")
 
 
 def _sanitize_json(obj: Any) -> Any:

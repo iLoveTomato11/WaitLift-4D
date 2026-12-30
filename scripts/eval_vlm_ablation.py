@@ -17,8 +17,8 @@ using the frozen 2D detection cache and cloud-generated Qwen2.5-VL-7B 4-bit cach
   (e) train_cal vs test distribution & RANSAC turn residual gap audit
 
 Outputs:
-  - outputs/tj4d/diagnostics_tier1/tier1_diagnostics.json
-  - outputs/tj4d/diagnostics_tier1/tier1_diagnostics.md
+  - outputs/tj4d/vlm_ablation/vlm_ablation_report.json
+  - outputs/tj4d/vlm_ablation/vlm_ablation_report.md
 """
 
 from __future__ import annotations
@@ -627,7 +627,7 @@ def _render_markdown(report: dict[str, Any]) -> str:
         "",
         "## E1.3(a/b/c/e) Root-Cause Audit Highlights",
         "",
-        f"- **E1.3(a) Tangential MOE paradox**: see `tier1_diagnostics.json[\"e1_3a_tangential_moe_paradox\"]`.",
+        f"- **E1.3(a) Tangential MOE paradox**: see `vlm_ablation_report.json[\"e1_3a_tangential_moe_paradox\"]`.",
         f"- **E1.3(b) Cyclist BEV@0.5 = 0.00**: GT={report['e1_3b_cyclist_decomposition']['total_gt_cyclist_50m']}, "
         f"2D recall (any class, IoU>=0.25)={report['e1_3b_cyclist_decomposition']['recall_any_2d_det_pct']}%, "
         f"labels={report['e1_3b_cyclist_decomposition']['matched_2d_label_breakdown']}.",
@@ -648,21 +648,21 @@ def _render_markdown(report: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run pure-CPU Tier 1 diagnostics on TJ4DRadSet.")
-    parser.add_argument("--dataset-root", type=str, default=r"D:\Dataset\TJ4D-unzip")
-    parser.add_argument("--det-cache-test", type=str, default="outputs/tj4d/cache/detections_test.json")
+    parser = argparse.ArgumentParser(description="Run pure-CPU factorized VLM ablation and diagnostics on TJ4DRadSet.")
+    parser.add_argument("--dataset-root", type=str, default="/path/to/TJ4DRadSet")
+    parser.add_argument("--det-cache-test", "--det-cache", dest="det_cache_test", type=str, default="outputs/tj4d/cache/detections_test.json")
     parser.add_argument("--det-cache-train-cal", type=str, default="outputs/tj4d/cache/detections_train_cal.json")
     parser.add_argument("--vlm-cache", type=str, default="outputs/tj4d/vlm_full_test/vlm_cache_qwen25vl_7b_4bit.json")
     parser.add_argument("--manifest", type=str, default="outputs/tj4d/vlm_full_test/subset_manifest.json")
     parser.add_argument("--ablations-config", type=str, default="configs/ablations.yaml")
-    parser.add_argument("--output-dir", type=str, default="outputs/tj4d/diagnostics_tier1")
+    parser.add_argument("--output-dir", type=str, default="outputs/tj4d/vlm_ablation")
     args = parser.parse_args(argv)
 
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     ab_cfg = Path(args.ablations_config)
 
-    print("[tier1] Loading TJ4DRadSet test split & frozen caches...")
+    print("[vlm-ablation] Loading TJ4DRadSet test split & frozen caches...")
     ds_test = TJ4DDataset(root=Path(args.dataset_root), split="test")
     _, seq_groups_test, samples_test = _load_split_samples(ds_test, "test")
     dets_test = YOLOWorldCache.load(args.det_cache_test)
@@ -695,7 +695,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg_w3k3_pri = replace(cfg_w3_k3, mode="W3_k3_prior", heading_mode="prior_or_doppler")
 
     # E1.1: Extended Table 2 (W5 & W3)
-    print("[tier1] Running E1.1 Extended Table 2 (W5 & W3)...")
+    print("[vlm-ablation] Running E1.1 Extended Table 2 (W5 & W3)...")
     e1_1_specs = [
         ("W5_Table1_internal_default", cfg_w5, None, None),
         ("W5 + Fallback", cfg_w5, fb, "fallback"),
@@ -721,7 +721,7 @@ def main(argv: list[str] | None = None) -> int:
     pipeline_hits, pipeline_misses = cloud.cache_hits, cloud.cache_misses
 
     # E1.2: W5 fixed-height ablation
-    print("[tier1] Running E1.2 W5 fixed-height (kish_shrinkage_lw) ablation...")
+    print("[vlm-ablation] Running E1.2 W5 fixed-height (kish_shrinkage_lw) ablation...")
     e1_2_rows: list[dict[str, Any]] = []
     for label, cfg, prov in [
         ("W4 (hard_prior)", cfg_w4, None),
@@ -735,7 +735,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  -> {label}: Car BEV@0.5={summ['car_bev_50_05']}, Car 3D@0.5={summ['car_3d_50_05']}, Broadside |Δd|={summ['broadside_med_abs_delta_d_m']}")
 
     # E1.3(d): W2 -> W3_k3 unconfounding
-    print("[tier1] Running E1.3(d) W2 -> W3_k3 unconfounding...")
+    print("[vlm-ablation] Running E1.3(d) W2 -> W3_k3 unconfounding...")
     e1_3d_rows: list[dict[str, Any]] = []
     for label, cfg in [
         ("W2 (k=1, prior_or_doppler)", cfg_w2),
@@ -750,7 +750,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  -> {label}: mAP BEV-Off={summ['map_bev_50_official']}, Tangential MOE={summ['tangential_moe_veh_deg']}")
 
     # E1.3(a): Tangential MOE paradox
-    print("[tier1] Running E1.3(a) Tangential MOE paradox audit...")
+    print("[vlm-ablation] Running E1.3(a) Tangential MOE paradox audit...")
     e1_3a = _audit_tangential_moe_paradox(
         samples_test,
         {
@@ -762,7 +762,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     # E1.3(b): Cyclist decomposition
-    print("[tier1] Running E1.3(b) Cyclist BEV@0.5=0.00 decomposition...")
+    print("[vlm-ablation] Running E1.3(b) Cyclist BEV@0.5=0.00 decomposition...")
     e1_3b = _audit_cyclist_zero_ap(
         samples_test,
         dets_test,
@@ -771,12 +771,12 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     # E1.3(c): W0 Tangential MOE = 3.6 deg bias
-    print("[tier1] Running E1.3(c) W0 Tangential MOE bias audit...")
+    print("[vlm-ablation] Running E1.3(c) W0 Tangential MOE bias audit...")
     preds_w0, _, _ = _run_pipeline_on_loaded(cfg_w0, seq_groups_test, dets_test, vlm_provider=None)
     e1_3c = _audit_w0_tangential_bias(samples_test, preds_w0)
 
     # E1.3(e): train_cal vs test gap
-    print("[tier1] Running E1.3(e) train_cal vs test gap audit...")
+    print("[vlm-ablation] Running E1.3(e) train_cal vs test gap audit...")
     ds_cal = TJ4DDataset(root=Path(args.dataset_root), split="train_cal")
     e1_3e = {
         "train_cal": _audit_split_gap(ds_cal, "train_cal", dets_cal),
@@ -790,9 +790,8 @@ def main(argv: list[str] | None = None) -> int:
             "cache_hits": pipeline_hits,
             "cache_misses": pipeline_misses,
             "table1_vs_table2_fallback_note": (
-                "Table 1 runs with vlm_provider=None using internal _default_object_prior "
-                "(Car dims=(4.35,1.84,1.54), Cyclist=(1.80,0.75,1.65)), whereas Table 2 uses "
-                "DeterministicFallbackProvider (slightly different canonical anchor dims/aspect rules)."
+                "Both Table 1 and Table 2 use the unified DeterministicFallbackProvider() by default "
+                "for controlled comparison across all lifting and VLM ablation rows."
             ),
             "rows": e1_1_rows,
         },
@@ -804,11 +803,11 @@ def main(argv: list[str] | None = None) -> int:
         "e1_3e_split_gap": e1_3e,
     }
 
-    json_path = out_dir / "tier1_diagnostics.json"
-    md_path = out_dir / "tier1_diagnostics.md"
+    json_path = out_dir / "vlm_ablation_report.json"
+    md_path = out_dir / "vlm_ablation_report.md"
     json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     md_path.write_text(_render_markdown(report), encoding="utf-8")
-    print(f"[tier1] Wrote {json_path} and {md_path}")
+    print(f"[vlm-ablation] Wrote {json_path} and {md_path}")
     return 0
 
 

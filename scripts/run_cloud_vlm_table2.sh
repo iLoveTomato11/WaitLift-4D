@@ -406,6 +406,6 @@ echo "==========================================================================
 echo "Download ${OUTPUT_JSON} back to your local machine into:"
 echo "  outputs/tj4d/vlm_full_test/vlm_cache_qwen25vl_7b_4bit.json"
 echo ""
-echo "Then run this 1-line local command to merge into final Full-Test Table 2:"
-echo "  & \"D:\\anaconda\\envs\\yolo\\python.exe\" outputs/tj4d/vlm_full_test/merge_vlm_table2.py --vlm-cache outputs/tj4d/vlm_full_test/vlm_cache_qwen25vl_7b_4bit.json --dataset-root \"D:\\Dataset\\TJ4D-unzip\" --det-cache outputs/tj4d/cache/detections_test.json"
+echo "Then run this command locally to evaluate the VLM ablation suite:"
+echo "  python scripts/eval_vlm_ablation.py --dataset-root \"\$DATA_ROOT\" --det-cache outputs/tj4d/cache/detections_test.json --vlm-cache outputs/tj4d/vlm_full_test/vlm_cache_qwen25vl_7b_4bit.json"
 echo "============================================================================="

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use WaitLift-4D in your research, please cite it using this metadata."
 title: "WaitLift-4D: Short-Horizon Causal Tracklet Densification and Surface-Aware Semantic-Guided 2D-to-3D 4D Imaging Radar Lifting"
 version: 1.0.0
-date-released: 2026-12-29
+date-released: 2026-12-30
 license: MIT
 repository-code: "https://github.com/iLoveTomato11/WaitLift-4D"
 type: software

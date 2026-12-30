@@ -30,47 +30,9 @@ from waitlift4d.data.tj4d import TJ4DDataset  # noqa: E402
 from waitlift4d.detection.yolo_world_cache import YOLOWorldCache  # noqa: E402
 from waitlift4d.lifting.pipeline import WaitLiftConfig, WaitLiftPipeline  # noqa: E402
 from waitlift4d.types import ObjectPrior  # noqa: E402
-from waitlift4d.vlm.base import BaseVLMProvider, DecoupledVLMProvider, _compute_cache_key, _dict_to_prior  # noqa: E402
+from waitlift4d.vlm.base import BaseVLMProvider, DecoupledVLMProvider  # noqa: E402
 from waitlift4d.vlm.fallback import DeterministicFallbackProvider  # noqa: E402
-
-
-def _make_bbox_key(label_2d: str, bbox_2d: Any) -> str | None:
-    if bbox_2d is None or len(bbox_2d) != 4:
-        return None
-    x1, y1, x2, y2 = [round(float(v), 1) for v in bbox_2d]
-    return f"{str(label_2d).strip().lower()}|{x1:.1f},{y1:.1f},{x2:.1f},{y2:.1f}"
-
-
-class _OfflineVLMCache(BaseVLMProvider):
-    def __init__(self, cache_path: Path, fallback: DeterministicFallbackProvider) -> None:
-        payload = json.loads(cache_path.read_text(encoding="utf-8"))
-        self.provider_name = str(payload.get("provider_name", "local_4bit"))
-        self._entries = dict(payload.get("entries", {}))
-        self._by_frame_bbox = dict(payload.get("by_bbox_key", {}))
-        self._by_plain_bbox: dict[str, dict[str, Any]] = {}
-        for k, v in self._by_frame_bbox.items():
-            if "|" in k:
-                _, rest = k.split("|", 1)
-                self._by_plain_bbox.setdefault(rest, v)
-        self._fallback = fallback
-        self.cache_hits = 0
-        self.cache_misses = 0
-
-    def get_object_prior(self, crop_bgr: np.ndarray, label_2d: str, radar_stats: dict) -> ObjectPrior:
-        bkey = _make_bbox_key(label_2d, radar_stats.get("bbox_2d"))
-        fid = radar_stats.get("frame_id")
-        if bkey is not None and fid is not None and f"{fid}|{bkey}" in self._by_frame_bbox:
-            self.cache_hits += 1
-            return _dict_to_prior(self._by_frame_bbox[f"{fid}|{bkey}"])
-        if bkey is not None and bkey in self._by_plain_bbox:
-            self.cache_hits += 1
-            return _dict_to_prior(self._by_plain_bbox[bkey])
-        key = _compute_cache_key(self.provider_name, crop_bgr, label_2d, radar_stats)
-        if key in self._entries:
-            self.cache_hits += 1
-            return _dict_to_prior(self._entries[key])
-        self.cache_misses += 1
-        return self._fallback.get_object_prior(crop_bgr, label_2d, radar_stats)
+from waitlift4d.vlm.offline_cache import OfflineCacheVLMProvider  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -93,23 +55,13 @@ def main(argv: list[str] | None = None) -> int:
     train_sub = [s for s in train_seqs if s not in set(val_sub)]
 
     dets_map = YOLOWorldCache.load(args.det_cache)
-    if args.mode == "W4_plus":
-        cfg = replace(
-            WaitLiftConfig.from_yaml(args.ablations_config, "W4"),
-            mode="W4_plus",
-            surface_offset_mode="ray_obb",
-            use_anisotropic_map=True,
-            heading_disambiguate_vtrk=True,
-            ego_planar_2d=True,
-        )
-    else:
-        cfg = WaitLiftConfig.from_yaml(args.ablations_config, args.mode)
+    cfg = WaitLiftConfig.from_yaml(args.ablations_config, args.mode)
 
     pipe = WaitLiftPipeline(cfg)
     fb = DeterministicFallbackProvider()
-    cache_prov: _OfflineVLMCache | None = None
+    cache_prov: OfflineCacheVLMProvider | None = None
     if args.vlm_cache and Path(args.vlm_cache).is_file():
-        cache_prov = _OfflineVLMCache(Path(args.vlm_cache), fb)
+        cache_prov = OfflineCacheVLMProvider(args.vlm_cache)
         provider: BaseVLMProvider = DecoupledVLMProvider(cache_prov, mode="decoupled_dims", anchor_provider=fb)
     else:
         provider = fb

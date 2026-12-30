@@ -4,6 +4,7 @@
 
 [English](README.md) | [中文](README_zh.md)
 
+[![CI](https://github.com/iLoveTomato11/WaitLift-4D/actions/workflows/ci.yml/badge.svg)](https://github.com/iLoveTomato11/WaitLift-4D/actions/workflows/ci.yml)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](#6-environment--installation)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Training-Free](https://img.shields.io/badge/Paradigm-Training--Free%20%7C%20Zero--3D--Label-009E73.svg)](#2-pipeline-overview)
@@ -80,10 +81,10 @@ All documentation is strictly mirrored in **English** and **Chinese** with ident
 
 ```text
 ├── .github/workflows/ci.yml       # Automated pytest CI workflow
-├── assets/figures/                # Publication figures (fig1–fig4)
+├── assets/figures/                # Publication figures (fig1–fig5)
 ├── configs/
 │   ├── dataset.yaml               # Dataset paths & sequence-level train_cal / test split
-│   ├── ablations.yaml             # Frozen W0–W5 parameters (calibrated strictly on train_cal)
+│   ├── ablations.yaml             # Frozen W0–W5 & W4_plus parameters (calibrated strictly on train_cal)
 │   └── vlm.yaml                   # BaseVLMProvider configuration (default: fallback)
 ├── docs/
 │   ├── TECHNICAL_SUMMARY.md       # English mathematical formulation & assumptions
@@ -137,6 +138,8 @@ python scripts/run_eda.py --dataset-root "$DATA_ROOT" --output-dir outputs/tj4d/
 # 2) Offline 2D detector caching (yolov8s-worldv2 FP16 + per-sequence CPU IoUByteTracker)
 python scripts/cache_yolo_world.py --dataset-root "$DATA_ROOT" --split train_cal --track --output outputs/tj4d/cache/detections_train_cal.json
 python scripts/cache_yolo_world.py --dataset-root "$DATA_ROOT" --split test --track --output outputs/tj4d/cache/detections_test.json
+# Optional (required only for student pseudo-label export on train split):
+python scripts/cache_yolo_world.py --dataset-root "$DATA_ROOT" --split train --track --output outputs/tj4d/cache/detections_train.json
 
 # 3) Strictly train_cal-only physical grid calibration (locks configs/ablations.yaml)
 python scripts/calibrate_on_train_cal.py --dataset-root "$DATA_ROOT" --det-cache outputs/tj4d/cache/detections_train_cal.json --ablations-config configs/ablations.yaml --output-dir outputs/tj4d/calibration
@@ -148,12 +151,13 @@ python -m waitlift4d.cli ablate --dataset-root "$DATA_ROOT" --split test --det-c
 python -m waitlift4d.cli viz --dataset-root "$DATA_ROOT" --split test --det-cache outputs/tj4d/cache/detections_test.json --ablations-config configs/ablations.yaml --output-dir outputs/tj4d/figures
 
 # 6) Optional: Factorized VLM ablation & pure-radar PointPillars distillation
-python scripts/eval_vlm_ablation.py --dataset-root "$DATA_ROOT" --det-cache outputs/tj4d/cache/detections_test.json --vlm-cache outputs/tj4d/vlm_full_test/vlm_cache_qwen25vl_7b_4bit.json
+python scripts/eval_vlm_ablation.py --dataset-root "$DATA_ROOT" --det-cache outputs/tj4d/cache/detections_test.json --vlm-cache outputs/tj4d/vlm_full_test/vlm_cache_qwen25vl_7b_4bit.json --manifest outputs/tj4d/vlm_full_test/subset_manifest.json
+# Note: omit --vlm-cache to export pseudo-labels with DeterministicFallbackProvider
 python scripts/export_pseudolabels.py --dataset-root "$DATA_ROOT" --det-cache outputs/tj4d/cache/detections_train.json --vlm-cache outputs/tj4d/vlm_full_train/vlm_cache_qwen25vl_7b_4bit.json --output-json outputs/tj4d/student/pseudo_labels_train.json
 python scripts/train_student_pointpillars.py --dataset-root "$DATA_ROOT" --regime waitlift4d_filtered --pseudo-json outputs/tj4d/student/pseudo_labels_train.json --output-dir outputs/tj4d/student/run_filtered
 ```
 
-> **Reproducing `Table 2` Without GPU**: The frozen `4.66 MB` `Qwen2.5-VL-7B-Instruct` (4-bit NF4) cache (`vlm_cache_qwen25vl_7b_4bit.json`) will be attached to the GitHub Release archive so readers can replay all factorized VLM ablations on pure CPU without re-running cloud GPU inference.
+> **Reproducing `Table 2` Without GPU**: Both the frozen `4.66 MB` `Qwen2.5-VL-7B-Instruct` (4-bit NF4) cache (`vlm_cache_qwen25vl_7b_4bit.json`) and the test object manifest (`subset_manifest.json`) are attached to the [`v1.0.0` GitHub Release](https://github.com/iLoveTomato11/WaitLift-4D/releases/tag/v1.0.0) so readers can replay all factorized VLM ablations on pure CPU without re-running cloud GPU inference.
 
 ---
 
@@ -161,7 +165,6 @@ python scripts/train_student_pointpillars.py --dataset-root "$DATA_ROOT" --regim
 
 - **Figure 1 — Sparsity & Zero-Point Target Rescue (`k=1` vs. `k=3` vs. `k=5`)**: [`assets/figures/fig1_sparsity_rescue.png`](assets/figures/fig1_sparsity_rescue.png)
 - **Figure 4 — 2×2 Paired RGB + Local BEV Failure Mode Analysis Gallery**: [`assets/figures/fig4_failure_gallery.png`](assets/figures/fig4_failure_gallery.png)
-- **Figure 5 — Semantic Prior Latency vs. Accuracy Pareto Frontier**: [`assets/figures/fig5_vlm_pareto.png`](assets/figures/fig5_vlm_pareto.png)
 
 ---
 

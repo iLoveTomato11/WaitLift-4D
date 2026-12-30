@@ -1120,7 +1120,7 @@ def plot_failure_gallery(
 def plot_vlm_pareto(
     output_path: str | Path,
     points: Sequence[Mapping[str, Any]] | None = None,
-    dataset_label: str = "TJ4DRadSet test (2,040 frames, W4_plus)",
+    dataset_label: str = "TJ4DRadSet test, 2,040 frames, W4_plus",
 ) -> Path:
     """Generate Figure 5: Latency vs. mAP BEV-Off Pareto frontier across semantic priors."""
     _apply_academic_style()

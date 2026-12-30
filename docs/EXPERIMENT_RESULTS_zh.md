@@ -4,7 +4,7 @@
 
 > **评测数据集**：官方 `TJ4DRadSet`（`test` 集：全部 `11` 条序列、`2,040` 帧、50 m 内 `7,163` 个 GT 目标；`train_cal`：`3` 条无重叠序列 `seq_08/14/24`、`426` 帧，零序列泄漏）。  
 > **统一协议**：本文全部表格均显式使用 `DeterministicFallbackProvider()` 作为基准先验——**跨表零漂移**。  
-> **验证状态**：`58/58 pytest` 通过；VLM 缓存回放 `0` misses；无外部 `SE(3)` 自车位姿文件（`has_ego_pose = false`）。
+> **验证状态**：本地 `58/58 pytest` 通过（`56` 项核心 CPU 测试 + `2` 项可选 PyTorch 学生测试；无 PyTorch 的 CI 环境显示 `56 passed, 1 skipped` 模块）；VLM 缓存回放 `0` misses；无外部 `SE(3)` 自车位姿文件（`has_ego_pose = false`）。
 
 ---
 
@@ -14,7 +14,7 @@
 
 | 节点 | 硬件 | OS / Python | 核心依赖版本 | 验证状态 |
 | :--- | :--- | :--- | :--- | :--- |
-| **本地工作站** | CPU + RTX 3050 Laptop (4 GB VRAM) | Windows / `Python 3.11.15` | `torch 2.5.0+cu118`, `ultralytics 8.4.39`, `numpy`, `scipy`, `matplotlib`, `cv2`, `pytest 9.2.0` | `58/58 pytest` 通过；2D 缓存峰值 `660.29 MB` |
+| **本地工作站** | CPU + RTX 3050 Laptop (4 GB VRAM) | Windows / `Python 3.11.15` | `torch 2.5.0+cu118`, `ultralytics 8.4.39`, `numpy`, `scipy`, `matplotlib`, `cv2`, `pytest 9.2.0` | 本地 `58/58 pytest` 通过（`56` CPU + `2` PyTorch）；2D 缓存峰值 `660.29 MB` |
 | **云端 GPU 实例** | RTX 2080 Ti (22 GB VRAM) | Linux / `Python 3.12.3` | `torch 2.16.0+cu132`, `torchvision 0.29.2+cu132`, `transformers 5.27.1`, `accelerate 1.16.0`, `bitsandbytes 0.51.0`, `jinja2>=3.1.6` | `3,632/3,632` 目标推理完成；峰值显存 `6.11 GiB`（`49.2 min`） |
 
 ### 1.2 校准与评测协议
@@ -43,7 +43,7 @@
 
 ## 3. 几何与速度融合精炼（`W4_plus`）
 
-四项底层单变量几何与速度融合精炼在官方 2,040 帧 `test` 集上**全部独立取得正收益**（零重训，统一 `DeterministicFallbackProvider()`）：
+五项底层几何与速度融合精炼（下表四项单变量消融外加集成于 `W4_plus` 的轨迹符号消歧 `vtrk_sign`）在官方 2,040 帧 `test` 集上**全部独立取得正收益**（零重训，统一 `DeterministicFallbackProvider()`）：
 
 | 单变量消融 | Car BEV@0.5 | Car 3D@0.5 | mAP BEV-Off | mAP 3D-Off | Oblique $\|\Delta d\|$ (m) | Broadside $\|\Delta d\|$ (m) | Tangential MOE (°) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

@@ -15,9 +15,9 @@ Runs strictly local (CPU + optional RTX 3050 for CLIP ViT-B/32 zero-shot):
           pseudo-label confidence PR calibration curve.
 
 Outputs:
-  - outputs/tj4d/stage2/stage2_results.json
-  - outputs/tj4d/stage2/stage2_results.md
-  - outputs/tj4d/stage2/clip_cache_test.json (when CLIP succeeds)
+  - outputs/tj4d/physics_upgrades/physics_upgrades_results.json
+  - outputs/tj4d/physics_upgrades/physics_upgrades_results.md
+  - outputs/tj4d/physics_upgrades/clip_cache_test.json (when CLIP succeeds)
 """
 
 from __future__ import annotations
@@ -246,7 +246,7 @@ def _run_clip_baseline(
         )
         return summary, preds_by_id
     except Exception as exc:
-        print(f"[stage2] CLIP baseline skipped: {exc}")
+        print(f"[physics] CLIP baseline skipped: {exc}")
         return {"error": str(exc)}, None
 
 
@@ -361,13 +361,13 @@ def _scan_train_turns(dataset_root: Path) -> list[dict[str, Any]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run unified physics-refinement evaluation suite.")
-    parser.add_argument("--dataset-root", type=str, default=r"D:\Dataset\TJ4D-unzip")
+    parser.add_argument("--dataset-root", type=str, default="/path/to/TJ4DRadSet")
     parser.add_argument("--det-cache-test", type=str, default="outputs/tj4d/cache/detections_test.json")
     parser.add_argument("--det-cache-train-cal", type=str, default="outputs/tj4d/cache/detections_train_cal.json")
     parser.add_argument("--vlm-cache", type=str, default="outputs/tj4d/vlm_full_test/vlm_cache_qwen25vl_7b_4bit.json")
     parser.add_argument("--pack-dir", type=str, default="outputs/tj4d/vlm_full_test")
     parser.add_argument("--ablations-config", type=str, default="configs/ablations.yaml")
-    parser.add_argument("--output-dir", type=str, default="outputs/tj4d/stage2")
+    parser.add_argument("--output-dir", type=str, default="outputs/tj4d/physics_upgrades")
     args = parser.parse_args(argv)
 
     out_dir = Path(args.output_dir)
@@ -375,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     ab_cfg = Path(args.ablations_config)
     pack_dir = Path(args.pack_dir)
 
-    print("[stage2] Loading TJ4DRadSet test & train_cal splits...")
+    print("[physics] Loading TJ4DRadSet test & train_cal splits...")
     ds_test = TJ4DDataset(root=Path(args.dataset_root), split="test")
     _, groups_test, samples_test = _load_split(ds_test, "test")
     ds_cal = TJ4DDataset(root=Path(args.dataset_root), split="train_cal")
@@ -390,13 +390,14 @@ def main(argv: list[str] | None = None) -> int:
     dec_dims = DecoupledVLMProvider(cloud, mode="decoupled_dims", anchor_provider=fb)
 
     # Step 0: Unified DeterministicFallbackProvider() across Table 1, W5_fixed_h, W2->W3_k3
-    print("[stage2] Step 0: Unified Table 1 + W5_fixed_h + W2->W3_k3 (DeterministicFallbackProvider)...")
+    print("[physics] Step 0: Unified Table 1 + W4_plus + W5_fixed_h + W2->W3_k3 (DeterministicFallbackProvider)...")
     cfg_w0 = WaitLiftConfig.from_yaml(str(ab_cfg), "W0")
     cfg_w1 = WaitLiftConfig.from_yaml(str(ab_cfg), "W1")
     cfg_w2 = WaitLiftConfig.from_yaml(str(ab_cfg), "W2")
     cfg_w3_k3 = WaitLiftConfig.from_yaml(str(ab_cfg), "W3_k3")
     cfg_w3 = WaitLiftConfig.from_yaml(str(ab_cfg), "W3")
     cfg_w4 = WaitLiftConfig.from_yaml(str(ab_cfg), "W4")
+    cfg_w4_plus = WaitLiftConfig.from_yaml(str(ab_cfg), "W4_plus")
     cfg_w5 = WaitLiftConfig.from_yaml(str(ab_cfg), "W5")
     cfg_w5_lw = replace(cfg_w5, mode="W5_fixed_h", shrinkage_mode="kish_shrinkage_lw")
     cfg_w2_dop = replace(cfg_w2, mode="W2_doppler", heading_mode="doppler_only")
@@ -409,6 +410,7 @@ def main(argv: list[str] | None = None) -> int:
         _run_and_eval("W3_k3", cfg_w3_k3, groups_test, samples_test, dets_test, fb),
         _run_and_eval("W3", cfg_w3, groups_test, samples_test, dets_test, fb),
         _run_and_eval("W4", cfg_w4, groups_test, samples_test, dets_test, fb),
+        _run_and_eval("W4_plus", cfg_w4_plus, groups_test, samples_test, dets_test, fb),
         _run_and_eval("W5", cfg_w5, groups_test, samples_test, dets_test, fb),
         _run_and_eval("W5_fixed_h", cfg_w5_lw, groups_test, samples_test, dets_test, fb),
         _run_and_eval("W2_doppler", cfg_w2_dop, groups_test, samples_test, dets_test, fb),
@@ -416,17 +418,18 @@ def main(argv: list[str] | None = None) -> int:
     ]
 
     # E2.0: Teacher comparison + principled 180-deg flip disambiguation
-    print("[stage2] E2.0: Teacher comparison & principled 180-deg flip fix...")
+    print("[physics] E2.0: Teacher comparison & principled 180-deg flip fix...")
     e2_0_teachers = [
         _run_and_eval("W3 + Decoupled-Dims", cfg_w3, groups_test, samples_test, dets_test, dec_dims),
         _run_and_eval("W4 + Decoupled-Dims", cfg_w4, groups_test, samples_test, dets_test, dec_dims),
+        _run_and_eval("W4_plus + Decoupled-Dims", cfg_w4_plus, groups_test, samples_test, dets_test, dec_dims),
         _run_and_eval("W5_fixed_h + Decoupled-Dims", cfg_w5_lw, groups_test, samples_test, dets_test, dec_dims),
         _run_and_eval("W4 + Decoupled-Dims + vtrk_sign", replace(cfg_w4, heading_disambiguate_vtrk=True), groups_test, samples_test, dets_test, dec_dims),
         _run_and_eval("W5 + Decoupled-Dims + vtrk_sign", replace(cfg_w5, heading_disambiguate_vtrk=True), groups_test, samples_test, dets_test, dec_dims),
     ]
 
     # E2.1: 4 univariate physics ablations (single variable at a time on W4 / W5_fixed_h)
-    print("[stage2] E2.1: Univariate physics ablations (ray_obb, aniso_map, planar_2d, decorr_kish)...")
+    print("[physics] E2.1: Univariate physics ablations (ray_obb, aniso_map, planar_2d, decorr_kish)...")
     e2_1_physics = [
         _run_and_eval("W4 (baseline view_aware)", cfg_w4, groups_test, samples_test, dets_test, fb),
         _run_and_eval("W4 + ray_obb", replace(cfg_w4, surface_offset_mode="ray_obb"), groups_test, samples_test, dets_test, fb),
@@ -436,11 +439,11 @@ def main(argv: list[str] | None = None) -> int:
     ]
 
     # E2.2: Scan all 33 official train sequences for turning residuals
-    print("[stage2] E2.2: Scanning 33 train sequences for turning residuals...")
+    print("[physics] E2.2: Scanning 33 train sequences for turning residuals...")
     e2_2_turn_scan = _scan_train_turns(Path(args.dataset_root))
 
     # E2.3: CLIP zero-shot baseline + Other-class analysis
-    print("[stage2] E2.3: Running lightweight CLIP ViT-B/32 zero-shot baseline...")
+    print("[physics] E2.3: Running lightweight CLIP ViT-B/32 zero-shot baseline...")
     clip_summary, clip_by_id = _run_clip_baseline(pack_dir, manifest, out_dir / "clip_cache_test.json")
     e2_3_clip_rows = []
     if clip_by_id is not None:
@@ -452,11 +455,12 @@ def main(argv: list[str] | None = None) -> int:
         ]
 
     # E2.4: 2D Oracle ceiling probe & train_cal PR calibration curve
-    print("[stage2] E2.4: Running 2D Oracle ceiling probe & train_cal PR calibration...")
+    print("[physics] E2.4: Running 2D Oracle ceiling probe & train_cal PR calibration...")
     oracle_dets = _build_oracle_2d_dets(samples_test)
     e2_4_oracle = [
         _run_and_eval("2D-Oracle + W3", cfg_w3, groups_test, samples_test, oracle_dets, fb),
         _run_and_eval("2D-Oracle + W4", cfg_w4, groups_test, samples_test, oracle_dets, fb),
+        _run_and_eval("2D-Oracle + W4_plus", cfg_w4_plus, groups_test, samples_test, oracle_dets, fb),
     ]
     e2_4_pr_curve = _pr_calibration_curve(samples_cal, dets_cal, cfg_w4, fb)
 
@@ -471,7 +475,7 @@ def main(argv: list[str] | None = None) -> int:
         "e2_4_oracle_2d": e2_4_oracle,
         "e2_4_pr_calibration": e2_4_pr_curve,
     }
-    json_path = out_dir / "stage2_results.json"
+    json_path = out_dir / "physics_upgrades_results.json"
     json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     md_lines = [
@@ -487,9 +491,9 @@ def main(argv: list[str] | None = None) -> int:
             f"| `{r['name']}` | {r['car_bev_50_05']} | {r['car_3d_50_05']} | {r['map_bev_50_official']} | "
             f"{r['map_3d_50_official']} | {r['oblique_abs_dd']} | {r['broadside_abs_dd']} | {r['tangential_moe_deg']} |"
         )
-    md_path = out_dir / "stage2_results.md"
+    md_path = out_dir / "physics_upgrades_results.md"
     md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
-    print(f"[stage2] Wrote {json_path} and {md_path}")
+    print(f"[physics] Wrote {json_path} and {md_path}")
     return 0
 
 

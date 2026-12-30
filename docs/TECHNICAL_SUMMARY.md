@@ -29,7 +29,9 @@ $$\tilde{V}_{r,i} = V_{r,i} + \hat{\mathbf{v}}_{\text{ego}}^{(t)} \cdot \hat{\ma
 
 Historical frustum points along each 2D `IoUByteTracker` tracklet are warped from frame $\tau \in [t-k+1, t]$ into current radar frame $t$ using exact relative poses when available, or integrated translational ego-velocity otherwise:
 
-$$\mathbf{p}_{\tau \to t} = \mathbf{R}_{t}^{-1}\mathbf{R}_{\tau}\mathbf{p}_{\tau} + \mathbf{t}_{\tau \to t} \quad\text{(when }SE(3)\text{ available)}, \qquad \mathbf{p}_{\tau \to t} = \mathbf{p}_{\tau} - \sum_{s=\tau}^{t-1}\hat{\mathbf{v}}_{\text{ego}}^{(s)}\Delta t_s \quad\text{(pose-free)}$$ When turning residuals exceed the calibrated threshold (`turn_residual_threshold = 0.50`), the effective horizon shrinks adaptively to $k_{\text{eff}} \le 3$ to limit rotational smear. Each accumulated return receives an exponential time-SNR weight:
+$$\mathbf{p}_{\tau \to t} = \mathbf{R}_{t}^{-1}\mathbf{R}_{\tau}\mathbf{p}_{\tau} + \mathbf{t}_{\tau \to t} \quad\text{(when }SE(3)\text{ available)}, \qquad \mathbf{p}_{\tau \to t} = \mathbf{p}_{\tau} - \sum_{s=\tau}^{t-1}\hat{\mathbf{v}}_{\text{ego}}^{(s)}\Delta t_s \quad\text{(pose-free)}$$
+
+When turning residuals exceed the calibrated threshold (`turn_residual_threshold = 0.50`), the effective horizon shrinks adaptively to $k_{\text{eff}} \le 3$ to limit rotational smear. Each accumulated return receives an exponential time-SNR weight:
 
 $$w_i = \exp(-\lambda_t |\Delta\tau|) \cdot \sigma\!\left(\frac{P_i - \mu_P}{\sigma_P}\right)$$
 

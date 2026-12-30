@@ -1,7 +1,4 @@
-"""Round 3 pure-CPU micro-experiments:
-(A) Fill exact Car 3D@0.5 for W5_fixed_h + decorr_kish_lw (DeterministicFallbackProvider).
-(B) Fair CLIP ViT-B/32 4-class closed-set + label_2d prior fusion comparison on TJ4DRadSet test.
-"""
+"""CLIP ViT-B/32 closed-set baseline and decorrelated Kish-shrinkage evaluation on TJ4DRadSet test."""
 
 from __future__ import annotations
 
@@ -163,7 +160,7 @@ def _eval_class_acc(
 def main() -> int:
     import argparse
 
-    parser = argparse.ArgumentParser(description="Round 3 pure-CPU/local micro-experiments.")
+    parser = argparse.ArgumentParser(description="CLIP ViT-B/32 closed-set baseline and decorrelated Kish-shrinkage evaluation on TJ4DRadSet test.")
     parser.add_argument("--dataset-root", type=str, default="/path/to/TJ4DRadSet")
     parser.add_argument("--det-cache", type=str, default="outputs/tj4d/cache/detections_test.json")
     parser.add_argument("--ablations-config", type=str, default="configs/ablations.yaml")

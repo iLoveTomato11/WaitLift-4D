@@ -4,7 +4,7 @@
 
 > **Dataset**: Official `TJ4DRadSet` (`test` split: all `11` sequences, `2,040` frames, `7,163` GT objects within 50 m; `train_cal`: `3` disjoint sequences `seq_08/14/24`, `426` frames, zero sequence overlap).  
 > **Unified Protocol**: All tables below share `DeterministicFallbackProvider()` as the baseline prior — **zero cross-table drift**.  
-> **Verification Status**: `58/58 pytest` passed; VLM replay cache `0` misses; zero external `SE(3)` ego-pose files (`has_ego_pose = false`).
+> **Verification Status**: `58/58` local `pytest` passed (`56` core CPU + `2` optional PyTorch student tests; CI without PyTorch reports `56 passed, 1 skipped` module); VLM replay cache `0` misses; zero external `SE(3)` ego-pose files (`has_ego_pose = false`).
 
 ---
 
@@ -14,7 +14,7 @@
 
 | Node | Hardware | OS / Python | Core Packages | Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| **Local Workstation** | CPU + RTX 3050 Laptop (4 GB VRAM) | Windows / `Python 3.11.15` | `torch 2.5.0+cu118`, `ultralytics 8.4.39`, `numpy`, `scipy`, `matplotlib`, `cv2`, `pytest 9.2.0` | `58/58 pytest` passed; 2D cache peak `660.29 MB` |
+| **Local Workstation** | CPU + RTX 3050 Laptop (4 GB VRAM) | Windows / `Python 3.11.15` | `torch 2.5.0+cu118`, `ultralytics 8.4.39`, `numpy`, `scipy`, `matplotlib`, `cv2`, `pytest 9.2.0` | `58/58` local `pytest` passed (`56` CPU + `2` PyTorch); 2D cache peak `660.29 MB` |
 | **Cloud GPU Instance** | RTX 2080 Ti (22 GB VRAM) | Linux / `Python 3.12.3` | `torch 2.16.0+cu132`, `torchvision 0.29.2+cu132`, `transformers 5.27.1`, `accelerate 1.16.0`, `bitsandbytes 0.51.0`, `jinja2>=3.1.6` | `3,632/3,632` objects inferred; peak VRAM `6.11 GiB` (`49.2 min`) |
 
 ### 1.2 Calibration & Evaluation Protocol
@@ -43,7 +43,7 @@
 
 ## 3. Geometric & Velocity-Fusion Refinements (`W4_plus`)
 
-All four univariate geometric and velocity-fusion refinements **independently improve** the baseline on the official 2,040-frame `test` split (zero retraining, unified `DeterministicFallbackProvider()`):
+All five geometric and velocity-fusion refinements (four tabulated univariate ablations below plus tracklet sign disambiguation `vtrk_sign` integrated into `W4_plus`) **independently improve** the baseline on the official 2,040-frame `test` split (zero retraining, unified `DeterministicFallbackProvider()`):
 
 | Single-Variable Ablation | Car BEV@0.5 | Car 3D@0.5 | mAP BEV-Off | mAP 3D-Off | Oblique $\|\Delta d\|$ (m) | Broadside $\|\Delta d\|$ (m) | Tangential MOE (°) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

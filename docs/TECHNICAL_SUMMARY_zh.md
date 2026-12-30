@@ -29,7 +29,9 @@ $$\tilde{V}_{r,i} = V_{r,i} + \hat{\mathbf{v}}_{\text{ego}}^{(t)} \cdot \hat{\ma
 
 沿每条 2D `IoUByteTracker` 轨迹的历史视锥点从帧 $\tau \in [t-k+1, t]$ 变换至当前帧 $t$（有外部位姿时用精确相对刚体变换，无位姿时积分平移自车速度）：
 
-$$\mathbf{p}_{\tau \to t} = \mathbf{R}_{t}^{-1}\mathbf{R}_{\tau}\mathbf{p}_{\tau} + \mathbf{t}_{\tau \to t} \quad\text{(有 }SE(3)\text{ 位姿)}, \qquad \mathbf{p}_{\tau \to t} = \mathbf{p}_{\tau} - \sum_{s=\tau}^{t-1}\hat{\mathbf{v}}_{\text{ego}}^{(s)}\Delta t_s \quad\text{(无外部位姿)}$$当转弯残差超过校准阈值（`turn_residual_threshold = 0.50`）时，有效窗口自适应收缩至 $k_{\text{eff}} \le 3$ 以限制旋转拖影。每个累积点赋予指数时间-信噪比权重：
+$$\mathbf{p}_{\tau \to t} = \mathbf{R}_{t}^{-1}\mathbf{R}_{\tau}\mathbf{p}_{\tau} + \mathbf{t}_{\tau \to t} \quad\text{(有 }SE(3)\text{ 位姿)}, \qquad \mathbf{p}_{\tau \to t} = \mathbf{p}_{\tau} - \sum_{s=\tau}^{t-1}\hat{\mathbf{v}}_{\text{ego}}^{(s)}\Delta t_s \quad\text{(无外部位姿)}$$
+
+当转弯残差超过校准阈值（`turn_residual_threshold = 0.50`）时，有效窗口自适应收缩至 $k_{\text{eff}} \le 3$ 以限制旋转拖影。每个累积点赋予指数时间-信噪比权重：
 
 $$w_i = \exp(-\lambda_t |\Delta\tau|) \cdot \sigma\!\left(\frac{P_i - \mu_P}{\sigma_P}\right)$$
 
