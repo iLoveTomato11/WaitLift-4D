@@ -23,7 +23,7 @@
 
 ### 2.1 RANSAC 自车速度补偿与因果点云累积
 
-由于公开 `TJ4DRadSet` 子包内不含外部 `SE(3)` 自车位姿文件（`has_ego_pose = false`），系统基于静止背景点在 $V_r \approx -\mathbf{v}_{\text{ego}}\cdot\hat{\mathbf{r}}$ 假设下通过 **3D 纯平移 RANSAC** 逐帧估计自车速度（当垂直射线张角过窄时通过秩检验自动回退至 `vz = 0` 平面解，以缓解 $v_z$ 欠定风险），并计算绝对径向速度：
+由于公开 `TJ4DRadSet` 子包内不含外部 `SE(3)` 自车位姿文件（`has_ego_pose = false`），系统基于静止背景点在 $`V_r \approx -\mathbf{v}_{\text{ego}} \cdot \hat{\mathbf{r}}`$ 假设下通过 **3D 纯平移 RANSAC** 逐帧估计自车速度（当垂直射线张角过窄时通过秩检验自动回退至 `vz = 0` 平面解，以缓解 $v_z$ 欠定风险），并计算绝对径向速度：
 
 $$\tilde{V}_{r,i} = V_{r,i} + \hat{\mathbf{v}}_{\text{ego}}^{(t)} \cdot \hat{\mathbf{r}}_i$$
 
@@ -33,11 +33,11 @@ $$\mathbf{p}_{\tau \to t} = \mathbf{R}_{t}^{-1}\mathbf{R}_{\tau}\mathbf{p}_{\tau
 
 当转弯残差超过校准阈值（`turn_residual_threshold = 0.50`）时，有效窗口自适应收缩至 $k_{\text{eff}} \le 3$ 以限制旋转拖影。每个累积点赋予指数时间-信噪比权重：
 
-$$w_i = \exp(-\lambda_t |\Delta\tau|) \cdot \sigma\!\left(\frac{P_i - \mu_P}{\sigma_P}\right)$$
+$$w_i = \exp(-\lambda_t |\Delta\tau|) \cdot \sigma\left(\frac{P_i - \mu_P}{\sigma_P}\right)$$
 
 为防止 2D 追踪器 ID-Switch 污染，累积点经径向速度一致性门控过滤：
 
-$$|\tilde{V}_{r,i} - \operatorname{median}(\tilde{V}_r)| \le 2.5\,\text{m/s}$$
+$$|\tilde{V}_{r,i} - \mathrm{median}(\tilde{V}_r)| \le 2.5\text{ m/s}$$
 
 ### 2.2 闭式 MAP 正交速度与航向融合
 
@@ -45,32 +45,32 @@ $$|\tilde{V}_{r,i} - \operatorname{median}(\tilde{V}_r)| \le 2.5\,\text{m/s}$$
 
 $$\mathbf{v}_{\text{trk}} = \frac{\sum_{\tau} w_\tau (\mathbf{c}_\tau - \bar{\mathbf{c}})(t_\tau - \bar{t})}{\sum_{\tau} w_\tau (t_\tau - \bar{t})^2}$$
 
-全向轨迹位移速度 $\mathbf{v}_{\text{trk}}$ 与聚类中位多普勒 $\tilde{V}_{r,m}$ 具有精确的闭式最大后验（MAP）正交更新：
+全向轨迹位移速度 $`\mathbf{v}_{\text{trk}}`$ 与聚类中位多普勒 $`\tilde{V}_{r,m}`$ 具有精确的闭式最大后验（MAP）正交更新：
 
 $$\hat{\mathbf{v}}_m = \mathbf{v}_{\text{trk}} + \frac{\sigma_{\text{trk}}^2}{\sigma_{\text{trk}}^2 + \sigma_D^2}\left(\tilde{V}_{r,m} - \mathbf{v}_{\text{trk}}\cdot\hat{\mathbf{r}}_m\right)\hat{\mathbf{r}}_m$$
 
 目标航向在三种模式间确定性切换：
-- **`map_fusion`**：当 $\|\hat{\mathbf{v}}_m\|_2 > 0.8\,\text{m/s}$ 时采用 $\operatorname{atan2}(\hat{v}_{m,y}, \hat{v}_{m,x})$。
+- **`map_fusion`**：当 $`\|\hat{\mathbf{v}}_m\|_2 > 0.8\text{ m/s}`$ 时采用 $`\mathrm{atan2}(\hat{v}_{m,y}, \hat{v}_{m,x})`$。
 - **`l_shape`**：当 $n_{\text{accum}} \ge 20$ 时采用累积点簇的 PCA 主轴。
 - **`prior_fallback`**：其余情况回退至视觉 `facing_hint` / 先验朝向。
 
-### 2.3 视角感知表面到中心偏置、鲁棒 `Z` 与 Kish-$n_{\text{eff}}$ 收缩
+### 2.3 视角感知表面到中心偏置、鲁棒 `Z` 与 Kish `n_eff` 收缩
 
-给定加权 25% 分位前表面点 $\mathbf{p}_{\text{front}}$ 与相对视角 $\psi = \hat{\theta}_m - \phi_r$，几何中心偏置在 $l_m/2$（后/前视）与 $w_m/2$（侧视）间平滑插值：
+给定加权 25% 分位前表面点 $`\mathbf{p}_{\text{front}}`$ 与相对视角 $\psi = \hat{\theta}_m - \phi_r$，几何中心偏置在 $l_m/2$（后/前视）与 $w_m/2$（侧视）间平滑插值：
 
-$$d_{\text{off}}(\psi; l_m, w_m) = \frac{1}{2}\!\left(l_m|\cos\psi| + w_m|\sin\psi|\right)\gamma_{\text{surf}}$$
+$$d_{\text{off}}(\psi; l_m, w_m) = \frac{1}{2}\left(l_m|\cos\psi| + w_m|\sin\psi|\right)\gamma_{\text{surf}}$$
 
 垂直中心 $z_c$ 由 `estimate_robust_z_center`（`src/waitlift4d/lifting/surface_offset.py`）估计：默认采用雷达点高程的加权中位数 $z_{\text{med}}$ 以抑制地面/高空多径；当 $n \ge 4$ 且截尾高程跨度 $z_{q90} - z_{q10}$ 落在 $[0.35 h_m, 1.35 h_m]$ 内时，与截尾中点平滑融合：
 
-$$z_c = 0.6\,z_{\text{med}} + 0.4\,\frac{z_{q10} + z_{q90}}{2}$$
+$$z_c = 0.6 z_{\text{med}} + 0.4 \frac{z_{q10} + z_{q90}}{2}$$
 
-观测点簇尺寸 $\mathbf{s}_{\text{obs}}$ 借助 Kish 有效样本量 $n_{\text{eff}}$ 向统计类别锚点 $\bar{\mathbf{s}}_c$ 收缩：
+观测点簇尺寸 $`\mathbf{s}_{\text{obs}}`$ 借助 Kish 有效样本量 $`n_{\text{eff}}`$ 向统计类别锚点 $`\bar{\mathbf{s}}_c`$ 收缩：
 
 $$n_{\text{eff}} = \frac{\left(\sum_i w_i\right)^2}{\sum_i w_i^2}$$
 
 $$\alpha_m = \frac{n_{\text{eff}}}{n_{\text{eff}} + n_0}$$
 
-$$\hat{\mathbf{s}}_m = (1-\alpha_m)\bar{\mathbf{s}}_c + \alpha_m\operatorname{clip}(\mathbf{s}_{\text{obs}},\,0.7\bar{\mathbf{s}}_c,\,1.35\bar{\mathbf{s}}_c)$$
+$$\hat{\mathbf{s}}_m = (1-\alpha_m)\bar{\mathbf{s}}_c + \alpha_m\mathrm{clip}(\mathbf{s}_{\text{obs}}, 0.7\bar{\mathbf{s}}_c, 1.35\bar{\mathbf{s}}_c)$$
 
 固定高度诊断变体（`kish_shrinkage_lw` / `W5_fixed_h`）仅对 $(l_m, w_m)$ 执行收缩并锁定高度 $\hat{h}_m = \bar{h}_c$，用于隔离垂直俯仰角噪声对严格 3D IoU 的敏感性。
 
@@ -95,7 +95,7 @@ $$\hat{\mathbf{s}}_m = (1-\alpha_m)\bar{\mathbf{s}}_c + \alpha_m\operatorname{cl
 | `l_shape_min_pts` | `20` | 启用 PCA `l_shape` 航向的最低点数 | 固定设计 |
 | `front_quantile` | `0.25` | 前表面加权距离分位 | 固定设计 |
 | `gamma_surf` | `0.85` | 表面到中心偏置校准系数 | `train_cal` 校准 |
-| `n0_shrink` | `25.0` | Kish-$n_{\text{eff}}$ 收缩半权重常数 | `train_cal` 校准 |
+| `n0_shrink` | `25.0` | Kish `n_eff` 收缩半权重常数 | `train_cal` 校准 |
 | `shrinkage_voxel_size_m` | `0.4` | `decorr_kish_lw` 空间体素尺寸（m） | 固定设计 |
 | `shrink_clip_min` / `max` | `0.70` / `1.35` | 观测尺寸相对裁剪上下界 | 固定设计 |
 
@@ -122,12 +122,12 @@ $$\hat{\mathbf{s}}_m = (1-\alpha_m)\bar{\mathbf{s}}_c + \alpha_m\operatorname{cl
 
 1. **带动态场景回退的 2D 平面 RANSAC（`planar_2d_ransac`）**：求解地面平面自车速度约束（$v_z = 0$），并配备显式最小静态内点比例保护（`ego_min_inlier_ratio = 0.25`），在动态前景杂波占优时安全回退。
 2. **精确射线-OBB 交距（`ray_obb`）**：将矩形投影半宽升级为精确射线-定向包围盒交距：
-   $$d_{\text{ray}}(\psi) = \min\!\left(\frac{l_m/2}{|\cos\psi|},\; \frac{w_m/2}{|\sin\psi|}\right)$$
+   $$d_{\text{ray}}(\psi) = \min\left(\frac{l_m/2}{|\cos\psi|}, \frac{w_m/2}{|\sin\psi|}\right)$$
    使 `W4` 的 `Car BEV@0.5` 从 `11.78` 跃升至 `16.82`（`+5.04`）。
-3. **极坐标各向异性 MAP 速度融合（`anisotropic_map`）**：将标量 $\sigma_{\text{trk}}^2$ 替换为极坐标不确定度（$\sigma_{\text{trk},r} = 0.8\,\text{m/s}$，$\sigma_{\text{trk},t}(r) = 0.4 + 0.05 r\,\text{m/s}$），并对远距切向分量施加温和正则收缩：
-   $$\text{tang\_shrink} = \operatorname{clip}\!\left(\frac{1}{1 + c_t\,\sigma_{\text{trk},t}^2},\; 0.5,\; 1.0\right), \quad c_t = 0.02$$
+3. **极坐标各向异性 MAP 速度融合（`anisotropic_map`）**：将标量 $`\sigma_{\text{trk}}^2`$ 替换为极坐标不确定度（$`\sigma_{\text{trk},r} = 0.8\text{ m/s}`$，$`\sigma_{\text{trk},t}(r) = 0.4 + 0.05 r\text{ m/s}`$），并对远距切向分量施加温和正则收缩：
+   $$\text{tang-shrink} = \mathrm{clip}\left(\frac{1}{1 + c_t \sigma_{\text{trk},t}^2}, 0.5, 1.0\right), \quad c_t = 0.02$$
    已暴露为 `anisotropic_tang_shrink` 配置项。
-4. **轨迹位移符号消歧（`vtrk_sign`）**：将 `l_shape` 与 `prior_fallback` 无向主轴与因果轨迹位移向量 $\mathbf{v}_{\text{trk}}$ 对齐符号（$\mathbf{u}\cdot\mathbf{v}_{\text{trk}} \ge 0$），在 AP 零损失下将 `Tangential MOE` 降低 `2.7°–3.2°`。
+4. **轨迹位移符号消歧（`vtrk_sign`）**：将 `l_shape` 与 `prior_fallback` 无向主轴与因果轨迹位移向量 $`\mathbf{v}_{\text{trk}}`$ 对齐符号（$`\mathbf{u}\cdot\mathbf{v}_{\text{trk}} \ge 0`$），在 AP 零损失下将 `Tangential MOE` 降低 `2.7°–3.2°`。
 5. **空间体素去相关 Kish $n_{\text{eff}}$（`decorr_kish_lw`）**：在计算 Kish 有效样本量前对 `shrinkage_voxel_size_m = 0.4 m` 的 3D 体素内镜面重复点聚合去相关，将 `W5_fixed_h` 的 `Car BEV@0.5` 从 `11.71` 提升至 `13.70`（`+1.99`）。
 
 ---

@@ -23,7 +23,7 @@ Rather than relying on single-frame lifting—or paying the training and non-cau
 
 ### 2.1 RANSAC Ego-Velocity Compensation & Causal Point Accumulation
 
-Because the public `TJ4DRadSet` release package contains `0` external `SE(3)` ego-pose files (`has_ego_pose = false`), ego velocity is estimated per frame from stationary background returns via **3D pure-translation RANSAC** under $V_r \approx -\mathbf{v}_{\text{ego}}\cdot\hat{\mathbf{r}}$ (with automatic rank-check fallback to planar `vz = 0` when vertical ray spread is narrow, mitigating $v_z$ under-determination). Absolute radial velocity is then computed as:
+Because the public `TJ4DRadSet` release package contains `0` external `SE(3)` ego-pose files (`has_ego_pose = false`), ego velocity is estimated per frame from stationary background returns via **3D pure-translation RANSAC** under $`V_r \approx -\mathbf{v}_{\text{ego}} \cdot \hat{\mathbf{r}}`$ (with automatic rank-check fallback to planar `vz = 0` when vertical ray spread is narrow, mitigating $v_z$ under-determination). Absolute radial velocity is then computed as:
 
 $$\tilde{V}_{r,i} = V_{r,i} + \hat{\mathbf{v}}_{\text{ego}}^{(t)} \cdot \hat{\mathbf{r}}_i$$
 
@@ -33,11 +33,11 @@ $$\mathbf{p}_{\tau \to t} = \mathbf{R}_{t}^{-1}\mathbf{R}_{\tau}\mathbf{p}_{\tau
 
 When turning residuals exceed the calibrated threshold (`turn_residual_threshold = 0.50`), the effective horizon shrinks adaptively to $k_{\text{eff}} \le 3$ to limit rotational smear. Each accumulated return receives an exponential time-SNR weight:
 
-$$w_i = \exp(-\lambda_t |\Delta\tau|) \cdot \sigma\!\left(\frac{P_i - \mu_P}{\sigma_P}\right)$$
+$$w_i = \exp(-\lambda_t |\Delta\tau|) \cdot \sigma\left(\frac{P_i - \mu_P}{\sigma_P}\right)$$
 
 To guard against 2D tracker ID-switch contamination, accumulated points are filtered by a radial-velocity consistency gate:
 
-$$|\tilde{V}_{r,i} - \operatorname{median}(\tilde{V}_r)| \le 2.5\,\text{m/s}$$
+$$|\tilde{V}_{r,i} - \mathrm{median}(\tilde{V}_r)| \le 2.5\text{ m/s}$$
 
 ### 2.2 Closed-Form MAP Orthogonal Velocity & Heading Fusion
 
@@ -45,32 +45,32 @@ Per-frame ego-compensated cluster XY centroids $\{\mathbf{c}_\tau\}$ over the ca
 
 $$\mathbf{v}_{\text{trk}} = \frac{\sum_{\tau} w_\tau (\mathbf{c}_\tau - \bar{\mathbf{c}})(t_\tau - \bar{t})}{\sum_{\tau} w_\tau (t_\tau - \bar{t})^2}$$
 
-Omnidirectional tracklet displacement $\mathbf{v}_{\text{trk}}$ and median cluster Doppler $\tilde{V}_{r,m}$ admit an exact closed-form maximum a posteriori (MAP) orthogonal update:
+Omnidirectional tracklet displacement $`\mathbf{v}_{\text{trk}}`$ and median cluster Doppler $`\tilde{V}_{r,m}`$ admit an exact closed-form maximum a posteriori (MAP) orthogonal update:
 
 $$\hat{\mathbf{v}}_m = \mathbf{v}_{\text{trk}} + \frac{\sigma_{\text{trk}}^2}{\sigma_{\text{trk}}^2 + \sigma_D^2}\left(\tilde{V}_{r,m} - \mathbf{v}_{\text{trk}}\cdot\hat{\mathbf{r}}_m\right)\hat{\mathbf{r}}_m$$
 
 Object heading switches deterministically across three regimes:
-- **`map_fusion`**: Uses $\operatorname{atan2}(\hat{v}_{m,y}, \hat{v}_{m,x})$ when $\|\hat{\mathbf{v}}_m\|_2 > 0.8\,\text{m/s}$.
+- **`map_fusion`**: Uses $`\mathrm{atan2}(\hat{v}_{m,y}, \hat{v}_{m,x})`$ when $`\|\hat{\mathbf{v}}_m\|_2 > 0.8\text{ m/s}`$.
 - **`l_shape`**: Uses the PCA principal axis of the accumulated point cluster when $n_{\text{accum}} \ge 20$.
 - **`prior_fallback`**: Falls back to the visual `facing_hint` / prior orientation otherwise.
 
-### 2.3 View-Angle-Aware Surface-to-Center Offset, Robust `Z`, & Kish-$n_{\text{eff}}$ Shrinkage
+### 2.3 View-Angle-Aware Surface-to-Center Offset, Robust `Z`, & Kish `n_eff` Shrinkage
 
-Given the weighted 25%-quantile front-surface point $\mathbf{p}_{\text{front}}$ and relative viewing angle $\psi = \hat{\theta}_m - \phi_r$, the geometric center offset interpolates smoothly between $l_m/2$ (rear/front) and $w_m/2$ (broadside):
+Given the weighted 25%-quantile front-surface point $`\mathbf{p}_{\text{front}}`$ and relative viewing angle $\psi = \hat{\theta}_m - \phi_r$, the geometric center offset interpolates smoothly between $l_m/2$ (rear/front) and $w_m/2$ (broadside):
 
-$$d_{\text{off}}(\psi; l_m, w_m) = \frac{1}{2}\!\left(l_m|\cos\psi| + w_m|\sin\psi|\right)\gamma_{\text{surf}}$$
+$$d_{\text{off}}(\psi; l_m, w_m) = \frac{1}{2}\left(l_m|\cos\psi| + w_m|\sin\psi|\right)\gamma_{\text{surf}}$$
 
 Vertical center $z_c$ is estimated by `estimate_robust_z_center` (`src/waitlift4d/lifting/surface_offset.py`): it uses the weighted median $z_{\text{med}}$ of radar cluster elevations to suppress ground/overhead multipath; when $n \ge 4$ and the trimmed elevation span $z_{q90} - z_{q10}$ lies within $[0.35 h_m, 1.35 h_m]$, it blends gently with the trimmed midpoint:
 
-$$z_c = 0.6\,z_{\text{med}} + 0.4\,\frac{z_{q10} + z_{q90}}{2}$$
+$$z_c = 0.6 z_{\text{med}} + 0.4 \frac{z_{q10} + z_{q90}}{2}$$
 
-Observed cluster dimensions $\mathbf{s}_{\text{obs}}$ are shrunk toward canonical class anchors $\bar{\mathbf{s}}_c$ using the Kish effective sample size $n_{\text{eff}}$:
+Observed cluster dimensions $`\mathbf{s}_{\text{obs}}`$ are shrunk toward canonical class anchors $`\bar{\mathbf{s}}_c`$ using the Kish effective sample size $`n_{\text{eff}}`$:
 
 $$n_{\text{eff}} = \frac{\left(\sum_i w_i\right)^2}{\sum_i w_i^2}$$
 
 $$\alpha_m = \frac{n_{\text{eff}}}{n_{\text{eff}} + n_0}$$
 
-$$\hat{\mathbf{s}}_m = (1-\alpha_m)\bar{\mathbf{s}}_c + \alpha_m\operatorname{clip}(\mathbf{s}_{\text{obs}},\,0.7\bar{\mathbf{s}}_c,\,1.35\bar{\mathbf{s}}_c)$$
+$$\hat{\mathbf{s}}_m = (1-\alpha_m)\bar{\mathbf{s}}_c + \alpha_m\mathrm{clip}(\mathbf{s}_{\text{obs}}, 0.7\bar{\mathbf{s}}_c, 1.35\bar{\mathbf{s}}_c)$$
 
 A fixed-height diagnostic variant (`kish_shrinkage_lw` / `W5_fixed_h`) applies the shrinkage update strictly to $(l_m, w_m)$ while locking height $\hat{h}_m = \bar{h}_c$ to isolate vertical pitch-noise sensitivity in strict 3D IoU.
 
@@ -95,7 +95,7 @@ A fixed-height diagnostic variant (`kish_shrinkage_lw` / `W5_fixed_h`) applies t
 | `l_shape_min_pts` | `20` | Minimum points for PCA `l_shape` heading | Fixed design |
 | `front_quantile` | `0.25` | Front-surface weighted range quantile | Fixed design |
 | `gamma_surf` | `0.85` | Surface-to-center offset calibration factor | Calibrated on `train_cal` |
-| `n0_shrink` | `25.0` | Kish-$n_{\text{eff}}$ shrinkage half-weight | Calibrated on `train_cal` |
+| `n0_shrink` | `25.0` | Kish `n_eff` shrinkage half-weight | Calibrated on `train_cal` |
 | `shrinkage_voxel_size_m` | `0.4` | Spatial voxel size for `decorr_kish_lw` (m) | Fixed design |
 | `shrink_clip_min` / `max` | `0.70` / `1.35` | Relative observed-dimension clip bounds | Fixed design |
 
@@ -122,12 +122,12 @@ Five univariate physics refinements are integrated into the core lifting engine 
 
 1. **Planar 2D RANSAC with Dynamic-Scene Fallback (`planar_2d_ransac`)**: Solves the 2D ground-plane ego-velocity constraint ($v_z = 0$) with an explicit minimum static-inlier guard (`ego_min_inlier_ratio = 0.25`) that falls back safely when dynamic foreground clutter dominates.
 2. **Exact Ray-OBB Intersection (`ray_obb`)**: Replaces the projected support-function half-width with the exact ray-oriented-bounding-box intersection distance:
-   $$d_{\text{ray}}(\psi) = \min\!\left(\frac{l_m/2}{|\cos\psi|},\; \frac{w_m/2}{|\sin\psi|}\right)$$
+   $$d_{\text{ray}}(\psi) = \min\left(\frac{l_m/2}{|\cos\psi|}, \frac{w_m/2}{|\sin\psi|}\right)$$
    raising `W4` `Car BEV@0.5` from `11.78` to `16.82` (`+5.04`).
-3. **Polar Anisotropic MAP Velocity Fusion (`anisotropic_map`)**: Replaces scalar $\sigma_{\text{trk}}^2$ with polar-basis uncertainty ($\sigma_{\text{trk},r} = 0.8\,\text{m/s}$, $\sigma_{\text{trk},t}(r) = 0.4 + 0.05 r\,\text{m/s}$) and applies mild far-range tangential regularization:
-   $$\text{tang\_shrink} = \operatorname{clip}\!\left(\frac{1}{1 + c_t\,\sigma_{\text{trk},t}^2},\; 0.5,\; 1.0\right), \quad c_t = 0.02$$
+3. **Polar Anisotropic MAP Velocity Fusion (`anisotropic_map`)**: Replaces scalar $`\sigma_{\text{trk}}^2`$ with polar-basis uncertainty ($`\sigma_{\text{trk},r} = 0.8\text{ m/s}`$, $`\sigma_{\text{trk},t}(r) = 0.4 + 0.05 r\text{ m/s}`$) and applies mild far-range tangential regularization:
+   $$\text{tang-shrink} = \mathrm{clip}\left(\frac{1}{1 + c_t \sigma_{\text{trk},t}^2}, 0.5, 1.0\right), \quad c_t = 0.02$$
    exposed via `anisotropic_tang_shrink`.
-4. **Tracklet Displacement Sign Disambiguation (`vtrk_sign`)**: Aligns undirected `l_shape` and `prior_fallback` principal axes with the causal tracklet displacement vector $\mathbf{v}_{\text{trk}}$ ($\mathbf{u}\cdot\mathbf{v}_{\text{trk}} \ge 0$), cutting `Tangential MOE` by `2.7°–3.2°` with zero AP loss.
+4. **Tracklet Displacement Sign Disambiguation (`vtrk_sign`)**: Aligns undirected `l_shape` and `prior_fallback` principal axes with the causal tracklet displacement vector $`\mathbf{v}_{\text{trk}}`$ ($`\mathbf{u}\cdot\mathbf{v}_{\text{trk}} \ge 0`$), cutting `Tangential MOE` by `2.7°–3.2°` with zero AP loss.
 5. **Spatial Voxel-Decorrelated Kish $n_{\text{eff}}$ (`decorr_kish_lw`)**: Aggregates duplicate specular returns inside `shrinkage_voxel_size_m = 0.4 m` 3D voxels before computing Kish effective sample size, lifting `W5_fixed_h` `Car BEV@0.5` from `11.71` to `13.70` (`+1.99`).
 
 ---
